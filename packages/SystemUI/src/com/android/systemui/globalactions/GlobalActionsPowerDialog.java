@@ -33,6 +33,7 @@ import android.widget.ListAdapter;
 import com.android.systemui.statusbar.BlurUtils;
 
 import androidx.constraintlayout.helper.widget.Flow;
+import androidx.constraintlayout.widget.ConstraintLayout;
 
 /**
  * Creates a customized Dialog for displaying the Shut Down and Restart actions.
@@ -70,6 +71,25 @@ public class GlobalActionsPowerDialog {
             nElementsWrap -= 1;
         }
         flow.setMaxElementsWrap(nElementsWrap);
+
+        // Make the dialog wide enough to fit a full row, as the dialog theme only gives it a
+        // fraction of the screen width
+        int columns = Math.min(nElementsWrap, nChildren);
+        if (columns > 0) {
+            int itemWidth = 0;
+            for (int i = 0; i < listView.getChildCount(); i++) {
+                View child = listView.getChildAt(i);
+                if (child == flow) {
+                    continue;
+                }
+                child.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+                itemWidth = Math.max(itemWidth, child.getMeasuredWidth());
+            }
+            int gap = res.getDimensionPixelSize(
+                    com.android.systemui.res.R.dimen.global_actions_lite_padding);
+            ((ConstraintLayout) listView).setMinWidth(columns * itemWidth + (columns - 1) * gap
+                    + listView.getPaddingLeft() + listView.getPaddingRight());
+        }
 
         if (isFullscreen) {
             listView.setBackground(null);
