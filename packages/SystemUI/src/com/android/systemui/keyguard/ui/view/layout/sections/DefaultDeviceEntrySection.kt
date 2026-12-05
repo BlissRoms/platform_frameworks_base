@@ -201,6 +201,9 @@ constructor(
         val iconId = deviceEntryIconViewId
 
         constraintSet.apply {
+            // Drop leftover anchors from the non-UDFPS layout if the sensor showed up late
+            clear(iconId, ConstraintSet.END)
+            clear(iconId, ConstraintSet.BOTTOM)
             constrainWidth(iconId, sensorRect.right - sensorRect.left)
             constrainHeight(iconId, sensorRect.bottom - sensorRect.top)
             connect(
