@@ -201,6 +201,8 @@ constructor(
         val iconId = deviceEntryIconViewId
 
         constraintSet.apply {
+            clear(iconId, ConstraintSet.END)
+            clear(iconId, ConstraintSet.BOTTOM)
             constrainWidth(iconId, sensorRect.right - sensorRect.left)
             constrainHeight(iconId, sensorRect.bottom - sensorRect.top)
             connect(
