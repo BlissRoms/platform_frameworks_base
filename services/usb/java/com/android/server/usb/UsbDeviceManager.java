@@ -949,8 +949,7 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
                         }
                     }
                 }
-                mCurrentUsbController = getSystemProperty(USB_CONTROLLER_NAME_PROPERTY,
-                        getSystemProperty("vendor.usb.controller", ""));
+                mCurrentUsbController = getSystemProperty(USB_CONTROLLER_NAME_PROPERTY, "");
             }
         }
 
@@ -1087,7 +1086,10 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
             args.arg1 = port;
             args.arg2 = status;
 
-            removeMessages(MSG_UPDATE_PORT_STATE);
+            // Each port's update drives its own controller switch, so don't drop the others.
+            if (!mDualUsbEnabled) {
+                removeMessages(MSG_UPDATE_PORT_STATE);
+            }
             Message msg = obtainMessage(MSG_UPDATE_PORT_STATE, args);
             boolean isConnected = status != null && status.isConnected();
             sendMessageDelayed(msg, isConnected ? 0 : HOST_STATE_UPDATE_DELAY);
@@ -1814,6 +1816,23 @@ public class UsbDeviceManager implements ActivityTaskManagerInternal.ScreenObser
                 updateUsbNotification(false);
                 updateAdbNotification(false);
                 updateUsbFunctions();
+                syncDualUsbControllerWithPorts();
+            }
+        }
+
+        private void syncDualUsbControllerWithPorts() {
+            if (!mDualUsbEnabled) {
+                return;
+            }
+            UsbManager usbManager = mContext.getSystemService(UsbManager.class);
+            if (usbManager == null) {
+                return;
+            }
+            for (UsbPort port : usbManager.getPorts()) {
+                UsbPortStatus status = port.getStatus();
+                if (status != null && status.isConnected()) {
+                    updateHostState(port, status);
+                }
             }
         }
 
