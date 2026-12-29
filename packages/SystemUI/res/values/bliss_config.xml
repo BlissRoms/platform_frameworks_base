@@ -26,4 +26,6 @@
     <bool name="config_supportsVONR">true</bool>
 
     <integer name="qs_nothing_columns">4</integer>
+
+    <bool name="config_showAmberBacklightSlider">false</bool>
 </resources>

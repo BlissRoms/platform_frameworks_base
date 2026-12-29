@@ -138,4 +138,6 @@
 
     <!-- Screenshot Tile -->
     <string name="screenshot_long_press">Long press - selected region</string>
+
+    <string name="accessibility_amber_backlight">Backlight color, white to amber</string>
 </resources>

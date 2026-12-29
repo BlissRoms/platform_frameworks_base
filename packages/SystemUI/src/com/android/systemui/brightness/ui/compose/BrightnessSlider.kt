@@ -21,6 +21,7 @@ import android.content.Context
 import android.database.ContentObserver
 import android.os.UserHandle
 import android.view.MotionEvent
+import androidx.annotation.DrawableRes
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -37,6 +38,7 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -254,8 +256,14 @@ fun BrightnessSlider(
             value = animatedValue,
             valueRange = floatValueRange,
             enabled = enabled,
-            autoMode = autoMode,
-            hasAutoBrightness = hasAutoBrightness,
+            iconRes =
+                if (autoMode) {
+                    R.drawable.ic_qs_brightness_auto_on
+                } else {
+                    R.drawable.ic_qs_brightness_auto_off
+                },
+            iconDescription = stringResource(R.string.accessibility_adaptive_brightness),
+            isIconClickable = hasAutoBrightness,
             overriddenByAppState = overriddenByAppState,
             contentDescription = contentDescription,
             onValueChange = {
@@ -428,7 +436,7 @@ fun BrightnessSlider(
     }
 }
 
-private fun Modifier.sliderBackground(
+internal fun Modifier.sliderBackground(
     backgroundFrameSize: DpSize,
     backgroundRoundedCorner: Dp,
     color: Color,
@@ -499,6 +507,59 @@ fun BrightnessSliderContainer(
     modifier: Modifier = Modifier,
     containerColors: ContainerColors,
     dimensions: BrightnessSliderDimensions = BrightnessSliderDimensions.Default,
+) {
+    if (!viewModel.amberSliderViewModel.isVisible) {
+        DisplayBrightnessSliderContainer(viewModel, modifier, containerColors, dimensions)
+        return
+    }
+    Column(modifier = modifier) {
+        DisplayBrightnessSliderContainer(viewModel, Modifier, containerColors, dimensions)
+        AmberBacklightSliderContainer(viewModel, containerColors, dimensions)
+    }
+}
+
+@Composable
+private fun AmberBacklightSliderContainer(
+    viewModel: BrightnessSliderViewModel,
+    containerColors: ContainerColors,
+    dimensions: BrightnessSliderDimensions,
+) {
+    val restriction by
+        viewModel.policyRestriction.collectAsStateWithLifecycle(
+            initialValue = PolicyRestriction.NoRestriction
+        )
+    val isNothingStyle = rememberQSPanelStyle() == NOTHING_QS_PANEL_STYLE
+    val nothingMaxContentWidth = rememberNothingQSMaxContentWidth(rememberNothingQSColumns())
+    AmberBacklightSlider(
+        viewModel = viewModel.amberSliderViewModel,
+        enabled = restriction !is PolicyRestriction.Restricted,
+        isNothingStyle = isNothingStyle,
+        dimensions = dimensions,
+        modifier =
+            Modifier.padding(vertical = { dimensions.verticalPadding.roundToPx() })
+                .thenIf(isNothingStyle) {
+                    Modifier.fillMaxWidth()
+                        .wrapContentWidth()
+                        .widthIn(max = nothingMaxContentWidth)
+                }
+                .borderOnFocus(
+                    color = MaterialTheme.colorScheme.secondary,
+                    cornerSize = CornerSize(SliderTrackRoundedCorner),
+                )
+                .sliderBackground(
+                    DpSize(dimensions.backgroundFrameWidth, dimensions.backgroundFrameHeight),
+                    dimensions.backgroundRoundedCorner,
+                    containerColors.idleColor,
+                ),
+    )
+}
+
+@Composable
+private fun DisplayBrightnessSliderContainer(
+    viewModel: BrightnessSliderViewModel,
+    modifier: Modifier,
+    containerColors: ContainerColors,
+    dimensions: BrightnessSliderDimensions,
 ) {
     val gamma = viewModel.currentBrightness.value
     if (gamma == BrightnessSliderViewModel.initialValue.value) { // Ignore initial negative value.
@@ -610,12 +671,13 @@ fun BrightnessSliderContainer(
 }
 
 @Composable
-private fun NothingBrightnessSlider(
+internal fun NothingBrightnessSlider(
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     enabled: Boolean,
-    autoMode: Boolean,
-    hasAutoBrightness: Boolean,
+    @DrawableRes iconRes: Int,
+    iconDescription: String?,
+    isIconClickable: Boolean,
     overriddenByAppState: Boolean,
     contentDescription: String,
     onValueChange: (Float) -> Unit,
@@ -684,8 +746,6 @@ private fun NothingBrightnessSlider(
             )
         }
 
-        // Auto brightness icon inside on the left
-        val autoIcon = if (autoMode) R.drawable.ic_qs_brightness_auto_on else R.drawable.ic_qs_brightness_auto_off
         val iconTint = if (fraction > 0.12f) Color(0xFF1E1E1E) else Color.White
         Box(
             modifier = Modifier
@@ -693,14 +753,14 @@ private fun NothingBrightnessSlider(
                 .padding(start = { 14.dp.roundToPx() })
                 .size(36.dp)
                 .clip(CircleShape)
-                .clickable(enabled = hasAutoBrightness) {
+                .clickable(enabled = isIconClickable) {
                     coroutineScope.launch { onIconClick() }
                 },
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                painter = painterResource(autoIcon),
-                contentDescription = stringResource(R.string.accessibility_adaptive_brightness),
+                painter = painterResource(iconRes),
+                contentDescription = iconDescription,
                 tint = iconTint,
                 modifier = Modifier.size(24.dp)
             )
@@ -744,7 +804,7 @@ data class BrightnessSliderDimensions(
     }
 }
 
-private object InternalDimensions {
+internal object InternalDimensions {
     val SliderTrackRoundedCorner = 12.dp
     val IconPadding = 6.dp
     val ThumbTrackGapSize = 6.dp
